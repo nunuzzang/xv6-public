@@ -88,6 +88,9 @@ allocproc(void)
 found:
   p->state = EMBRYO;
   p->pid = nextpid++;
+  p->nice = 5;
+  p->runtime = 0;
+  p->tick = 0;
 
   release(&ptable.lock);
 
@@ -197,6 +200,7 @@ fork(void)
     return -1;
   }
   np->sz = curproc->sz;
+  np->nice = curproc->nice;
   np->parent = curproc;
   *np->tf = *curproc->tf;
 
@@ -531,4 +535,58 @@ procdump(void)
     }
     cprintf("\n");
   }
+}
+
+int
+setnice(int pid, int nice)
+{
+  struct proc *p;
+
+  if(nice < 0 || nice > 10)
+    return -1;
+
+  acquire(&ptable.lock);
+  for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+    if(p->pid == pid){
+      p->nice = nice;
+      release(&ptable.lock);
+      return 0;
+    }
+  }
+  release(&ptable.lock);
+  return -1;
+}
+
+int
+getnice(int pid)
+{
+  struct proc *p;
+
+  acquire(&ptable.lock);
+  for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+    if(p->pid == pid){
+      int n = p->nice;
+      release(&ptable.lock);
+      return n;
+    }
+  }
+  release(&ptable.lock);
+  return -1;
+}
+
+int
+ps(void)
+{
+  struct proc *p;
+  static char *states[] = { [UNUSED] "unused", [EMBRYO] "embryo", [SLEEPING] "sleep ", [RUNNABLE] "runble", [RUNNING] "run   ", [ZOMBIE] "zombie" };
+  cprintf("NAME\t\tPID\tSTATE\t\tPRIORITY\tRUNTIME\tTICK\n");
+  acquire(&ptable.lock);
+  for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+    if(p->state == UNUSED) continue;
+    cprintf("%s\t\t%d\t%s\t\t%d\t\t%d\t%d\n",
+            p->name, p->pid, states[p->state], p->nice, p->runtime, p->tick);
+  }
+  release(&ptable.lock);
+
+  return 0;
 }

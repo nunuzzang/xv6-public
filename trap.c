@@ -53,6 +53,10 @@ trap(struct trapframe *tf)
       ticks++;
       wakeup(&ticks);
       release(&tickslock);
+    } 
+    if(myproc() && myproc()->state == RUNNING){
+      myproc()->runtime++;
+      myproc()->tick = ticks;
     }
     lapiceoi();
     break;
